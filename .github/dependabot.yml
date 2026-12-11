@@ -1,0 +1,20 @@
+version: 2
+
+# Both ecosystems share one group, so Dependabot opens a single pull request
+# per week with every pub and GitHub Actions update in it.
+multi-ecosystem-groups:
+  weekly:
+    schedule:
+      interval: weekly
+      day: monday
+
+updates:
+  - package-ecosystem: pub
+    directory: /
+    patterns: ['*']
+    multi-ecosystem-group: weekly
+
+  - package-ecosystem: github-actions
+    directory: /
+    patterns: ['*']
+    multi-ecosystem-group: weekly
