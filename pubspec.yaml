@@ -11,7 +11,7 @@ executables:
 
 dependencies:
   args: ^2.7.0
-  crypto: ^3.0.7
+  crypto: ^3.0.8
   glob: ^2.2.0
   http: ^1.6.0
   path: ^1.9.1
