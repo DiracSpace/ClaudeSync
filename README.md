@@ -8,15 +8,19 @@
 
 It works in two independent layers:
 
-```
-GitHub ──► Downloader ──► ~/.claude/external/<owner>/<repo>/   (raw mirror)
-                                   │
-                                   ▼
-                               Resolver ──► ~/.claude/rules/external/<name>/…
-                                        └─► ~/.claude/skills/<folder>/
-                                                   │
-                                                   ▼
-                                              Claude Code
+```mermaid
+flowchart LR
+    GH[GitHub] --> DL
+    subgraph L1 [Layer 1: Downloader]
+        DL[Downloader] --> M["~/.claude/external/#lt;owner#gt;/#lt;repo#gt;/<br/>(raw mirror)"]
+    end
+    subgraph L2 [Layer 2: Resolver]
+        M --> R[Resolver]
+        R --> RU["~/.claude/rules/external/#lt;name#gt;/…"]
+        R --> SK["~/.claude/skills/#lt;folder#gt;/"]
+    end
+    RU --> CC[Claude Code]
+    SK --> CC
 ```
 
 - **Downloader** reads the repository with the [GitHub Git Trees API](https://docs.github.com/en/rest/git/trees) (one recursive call), filters it with the manifest's include/exclude globs, and downloads files from `raw.githubusercontent.com` pinned to the commit SHA.
