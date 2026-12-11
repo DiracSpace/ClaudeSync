@@ -2,7 +2,13 @@
   "mcpServers": {
     "dart": {
       "command": "dart",
-      "args": ["mcp-server"]
+      "args": [
+        "mcp-server",
+        "--disable",
+        "all",
+        "--enable",
+        "dart_format,dart_fix,lsp,pub,run_tests"
+      ]
     }
   }
 }
