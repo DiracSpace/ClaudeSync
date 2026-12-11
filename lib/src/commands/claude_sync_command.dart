@@ -11,6 +11,23 @@ import '../manifest/repository_entry.dart';
 import '../sync_service.dart';
 
 /// Shared plumbing for every claude-sync command.
+/// The GitHub token from `CLAUDE_SYNC_GITHUB_TOKEN`. Falls back to the generic
+/// `GITHUB_TOKEN` with a notice, since that one is often a broad-scope token
+/// that public repositories do not need.
+String? githubTokenFrom(Map<String, String> environment, StringSink err) {
+  final dedicated = environment['CLAUDE_SYNC_GITHUB_TOKEN'];
+  if (dedicated != null && dedicated.trim().isNotEmpty) return dedicated;
+
+  final generic = environment['GITHUB_TOKEN'];
+  if (generic == null || generic.trim().isEmpty) return null;
+
+  err.writeln(
+    'Using GITHUB_TOKEN. Public repositories need no scopes; '
+    'prefer a scope-free CLAUDE_SYNC_GITHUB_TOKEN.',
+  );
+  return generic;
+}
+
 abstract class ClaudeSyncCommand extends Command<int> {
   ClaudeHome get home => ClaudeHome.resolve(globalResults?['claude-home'] as String?);
   ManifestStore get manifest => ManifestStore(home.manifestPath);
@@ -19,7 +36,7 @@ abstract class ClaudeSyncCommand extends Command<int> {
   /// Runs [body] with a [SyncService] backed by a GitHub client that is
   /// closed afterwards.
   Future<T> withService<T>(Future<T> Function(SyncService service) body) async {
-    final client = HttpGitHubClient(token: Platform.environment['GITHUB_TOKEN']);
+    final client = HttpGitHubClient(token: githubTokenFrom(Platform.environment, stderr));
     try {
       return await body(SyncService(client: client, home: home, out: stdout, err: stderr));
     } finally {

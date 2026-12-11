@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -50,16 +51,26 @@ abstract interface class GitHubClient {
 }
 
 /// [GitHubClient] over the REST API (metadata) and raw.githubusercontent.com
-/// (file contents). Sends `GITHUB_TOKEN` as a bearer token when provided.
+/// (file contents). Sends the token as a bearer token when provided.
 ///
 /// https://docs.github.com/en/rest/git/trees
 /// https://docs.github.com/en/rest/commits/commits
 final class HttpGitHubClient implements GitHubClient {
-  HttpGitHubClient({String? token, http.Client? httpClient})
-    : _token = (token?.trim().isEmpty ?? true) ? null : token!.trim(),
-      _http = httpClient ?? http.Client();
+  HttpGitHubClient({
+    String? token,
+    http.Client? httpClient,
+    this.requestTimeout = const Duration(seconds: 30),
+    this.retryDelay = const Duration(seconds: 1),
+  }) : _token = (token?.trim().isEmpty ?? true) ? null : token!.trim(),
+       _http = httpClient ?? http.Client();
 
   static const _maxAttempts = 3;
+
+  /// Per attempt, so a stalled connection is retried instead of hanging forever.
+  final Duration requestTimeout;
+
+  /// Base wait between attempts; attempt N waits N times this.
+  final Duration retryDelay;
 
   final String? _token;
   final http.Client _http;
@@ -116,11 +127,11 @@ final class HttpGitHubClient implements GitHubClient {
       final http.Response response;
 
       try {
-        response = await _http.get(uri, headers: _headers(isApi));
+        response = await _http.get(uri, headers: _headers(isApi)).timeout(requestTimeout);
       } on Exception catch (error) {
-        if (error is! SocketException && error is! http.ClientException) rethrow;
+        if (error is! SocketException && error is! http.ClientException && error is! TimeoutException) rethrow;
         if (attempt >= _maxAttempts) throw GitHubException('GET $uri failed: $error');
-        await Future<void>.delayed(Duration(seconds: attempt));
+        await Future<void>.delayed(retryDelay * attempt);
         continue;
       }
 
@@ -136,7 +147,7 @@ final class HttpGitHubClient implements GitHubClient {
         );
       }
 
-      await Future<void>.delayed(Duration(seconds: attempt));
+      await Future<void>.delayed(retryDelay * attempt);
     }
   }
 
@@ -153,7 +164,7 @@ final class HttpGitHubClient implements GitHubClient {
   static String _rateLimitMessage(http.Response response) {
     final reset = int.tryParse(response.headers['x-ratelimit-reset'] ?? '');
     final resetAt = reset == null ? 'later' : 'at ${DateTime.fromMillisecondsSinceEpoch(reset * 1000)}';
-    return 'GitHub API rate limit exceeded; it resets $resetAt. Set GITHUB_TOKEN to raise the limit to 5,000 requests per hour.';
+    return 'GitHub API rate limit exceeded; it resets $resetAt. Set CLAUDE_SYNC_GITHUB_TOKEN to raise the limit to 5,000 requests per hour.';
   }
 
   static String _brief(String body) => body.length <= 200 ? body : '${body.substring(0, 200)}…';

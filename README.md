@@ -44,7 +44,7 @@ GitHub ──► Downloader ──► ~/.claude/external/<owner>/<repo>/   (raw 
 
 **Claude home:** `--claude-home <dir>`, otherwise `CLAUDE_CONFIG_DIR`, otherwise `~/.claude`.
 
-**`GITHUB_TOKEN`** (optional): sent to the REST API to raise its limit from 60 to 5,000 requests per hour. A sync costs 2 REST calls (`add` costs up to 5); file downloads don't count against the REST limit.
+**`CLAUDE_SYNC_GITHUB_TOKEN`** (optional): sent to the REST API to raise its limit from 60 to 5,000 requests per hour. A sync costs 2 REST calls (`add` costs up to 5); file downloads don't count against the REST limit. Public repositories need no scopes, so create a token with none. If only `GITHUB_TOKEN` is set, it is used with a warning, because that variable is often a broad-scope token.
 
 **Manifest:** `~/.claude/claude-sync.yaml`. Edit it by hand or with `add`/`remove`; comments are kept.
 
@@ -147,7 +147,7 @@ What claude-sync itself does to limit the risk:
 - `settings.json` and `settings.local.json` are excluded by default, so a synced repository can't change your hooks or permissions through them.
 - `resolve` refuses to activate a mirror that no longer matches the lock.
 - Deletions only ever touch paths recorded in the lock, and only under `rules/` and `skills/`.
-- `GITHUB_TOKEN` is optional and is sent only to `api.github.com`. Public repositories need no token scopes, so use a token with none.
+- `CLAUDE_SYNC_GITHUB_TOKEN` is optional and is sent only to `api.github.com`. Public repositories need no token scopes, so use a token with none. Requests time out after 30 seconds and are retried.
 - Nothing is executed during a sync.
 
 Report vulnerabilities privately through GitHub's security advisories rather than a public issue.

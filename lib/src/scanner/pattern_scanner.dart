@@ -20,16 +20,23 @@ final class ScanFinding {
 
 /// What [PatternScanner] found, and the files it could not read as text.
 final class ScanReport {
-  const ScanReport({required this.findings, required this.binaries});
+  const ScanReport({required this.findings, required this.binaries, required this.oversized});
 
   final List<ScanFinding> findings;
   final List<String> binaries;
+
+  /// Text files over [PatternScanner.maxFileBytes], skipped to bound memory.
+  final List<String> oversized;
 }
 
 /// A basic grep for text that deserves a human look. It is a first filter, not
 /// a verdict: a clean result does not mean a repository is safe.
 final class PatternScanner {
-  const PatternScanner();
+  const PatternScanner({this.maxFileBytes = defaultMaxFileBytes});
+
+  static const defaultMaxFileBytes = 5 * 1024 * 1024;
+
+  final int maxFileBytes;
 
   static final _rules = <(String, RegExp)>[
     (
@@ -68,12 +75,18 @@ final class PatternScanner {
   Future<ScanReport> scan(String directory) async {
     final findings = <ScanFinding>[];
     final binaries = <String>[];
+    final oversized = <String>[];
 
     await for (final entity in Directory(directory).list(recursive: true, followLinks: false)) {
       if (entity is! File) continue;
 
-      final bytes = await entity.readAsBytes();
       final path = p.split(p.relative(entity.path, from: directory)).join('/');
+      if (await entity.length() > maxFileBytes) {
+        oversized.add(path);
+        continue;
+      }
+
+      final bytes = await entity.readAsBytes();
       if (bytes.contains(0)) {
         binaries.add(path);
         continue;
@@ -98,6 +111,6 @@ final class PatternScanner {
     }
 
     findings.sort((a, b) => a.path.compareTo(b.path) != 0 ? a.path.compareTo(b.path) : a.line.compareTo(b.line));
-    return ScanReport(findings: findings, binaries: binaries..sort());
+    return ScanReport(findings: findings, binaries: binaries..sort(), oversized: oversized..sort());
   }
 }

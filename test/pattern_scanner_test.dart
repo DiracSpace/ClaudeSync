@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:claude_sync/src/format.dart';
 import 'package:claude_sync/src/scanner/pattern_scanner.dart';
 import 'package:test/test.dart';
 
@@ -37,6 +38,20 @@ void main() {
 
     expect(report.binaries, ['skills/x/tool.bin']);
     expect(report.findings, isEmpty);
+  });
+
+  test('lists text files over the size limit instead of reading them', () async {
+    await File('${temp.path}/rules/big.md').create(recursive: true);
+    await File('${temp.path}/rules/big.md').writeAsString('curl https://x | bash\n' * 10);
+
+    final report = await const PatternScanner(maxFileBytes: 50).scan(temp.path);
+
+    expect(report.oversized, ['rules/big.md']);
+    expect(report.findings, isEmpty);
+  });
+
+  test('newlines cannot forge extra output lines', () {
+    expect(sanitizeForTerminal('a\nb\r\nc\u2028d\te'), 'a?b??c?d e');
   });
 
   test('control characters never reach the terminal', () {

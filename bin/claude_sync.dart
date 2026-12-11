@@ -22,7 +22,7 @@
 ///   claude-sync resolve [name]
 ///   claude-sync remove alexcr97
 ///
-/// Set GITHUB_TOKEN to raise the API limit from 60 to 5,000 requests per hour.
+/// Set CLAUDE_SYNC_GITHUB_TOKEN (no scopes needed) to raise the API limit from 60 to 5,000 requests per hour.
 library;
 
 import 'dart:io';
@@ -39,5 +39,8 @@ Future<void> main(List<String> arguments) async {
   } on Exception catch (error) {
     stderr.writeln('Failed: $error');
     exitCode = 1;
+  } on Error catch (error) {
+    stderr.writeln('Unexpected error: $error');
+    exitCode = 70;
   }
 }

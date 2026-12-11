@@ -90,16 +90,19 @@ final class ScanCommand extends ClaudeSyncCommand {
     stdout.writeln('Built-in pattern grep (whole mirror)');
     final report = await const PatternScanner().scan(mirror);
     report.findings.forEach(stdout.writeln);
-    if (report.binaries.isNotEmpty) {
+    for (final (reason, paths) in [('binary', report.binaries), ('larger than 5 MB', report.oversized)]) {
+      if (paths.isEmpty) continue;
       stdout.writeln(
-        '${report.binaries.length} binary file(s) could not be scanned; review them by hand:\n'
-        '${report.binaries.map((path) => '  ${sanitizeForTerminal(path)}').join('\n')}',
+        '${paths.length} $reason file(s) could not be scanned; review them by hand:\n'
+        '${paths.map((path) => '  ${sanitizeForTerminal(path)}').join('\n')}',
       );
     }
     stdout.writeln(
       report.findings.isEmpty ? 'No suspicious patterns found.' : '${report.findings.length} finding(s) to review.',
     );
-    return external != 0 || report.findings.isNotEmpty || report.binaries.isNotEmpty ? 1 : 0;
+    return external != 0 || report.findings.isNotEmpty || report.binaries.isNotEmpty || report.oversized.isNotEmpty
+        ? 1
+        : 0;
   }
 
   static Future<bool> _runs(String executable, List<String> arguments) async {
