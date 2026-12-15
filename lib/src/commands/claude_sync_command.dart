@@ -38,9 +38,21 @@ abstract class ClaudeSyncCommand extends Command<int> {
   Future<T> withService<T>(Future<T> Function(SyncService service) body) async {
     final client = HttpGitHubClient(token: githubTokenFrom(Platform.environment, stderr));
     try {
-      return await body(SyncService(client: client, home: home, out: stdout, err: stderr));
+      final gitIgnore = await _gitIgnoreEnabled();
+      return await body(SyncService(client: client, home: home, out: stdout, err: stderr, gitIgnore: gitIgnore));
     } finally {
       client.close();
+    }
+  }
+
+  /// The manifest's `gitIgnore` switch. A bad value must not block commands
+  /// that do not need it, so it warns and falls back to the default (on).
+  Future<bool> _gitIgnoreEnabled() async {
+    try {
+      return await manifest.gitIgnoreEnabled();
+    } on FormatException catch (error) {
+      stderr.writeln('warning: ${error.message} Using the default (true).');
+      return true;
     }
   }
 

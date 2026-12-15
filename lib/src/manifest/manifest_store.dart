@@ -29,6 +29,15 @@ final class ManifestStore {
     return List.unmodifiable(entries);
   }
 
+  /// Whether claude-sync may hide what it copies from git: the top-level
+  /// `gitIgnore` key, true when absent.
+  Future<bool> gitIgnoreEnabled() async {
+    final value = (loadYaml(await _read()) as YamlMap?)?['gitIgnore'];
+    if (value == null) return true;
+    if (value is! bool) throw FormatException('"gitIgnore" in $path must be true or false.');
+    return value;
+  }
+
   /// Case-insensitive lookup; null when no entry has that name.
   Future<RepositoryEntry?> find(String name) async {
     final normalized = name.toLowerCase();
