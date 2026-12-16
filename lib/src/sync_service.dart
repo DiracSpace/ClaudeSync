@@ -5,6 +5,7 @@ import 'downloader/downloader.dart';
 import 'errors.dart';
 import 'file_system.dart';
 import 'format.dart';
+import 'git_ignore.dart';
 import 'github/github_client.dart';
 import 'lock/lock_store.dart';
 import 'manifest/repository_entry.dart';
@@ -28,15 +29,16 @@ final class SyncService {
     required ClaudeHome home,
     required StringSink out,
     required StringSink err,
-  }) : _client = client,
-       _home = home,
-       _downloader = Downloader(client, home),
-       _resolver = Resolver(home),
-       _out = out,
-       _err = err;
+    bool gitIgnore = true,
+  }) : this._(client, home, out, err, GitIgnore(home, enabled: gitIgnore));
+
+  SyncService._(this._client, this._home, this._out, this._err, this._gitIgnore)
+    : _downloader = Downloader(_client, _home),
+      _resolver = Resolver(_home, _gitIgnore);
 
   final GitHubClient _client;
   final ClaudeHome _home;
+  final GitIgnore _gitIgnore;
   final Downloader _downloader;
   final Resolver _resolver;
   final StringSink _out;
@@ -54,6 +56,7 @@ final class SyncService {
   /// activates it.
   Future<LockFile> sync(RepositoryEntry entry, LockFile lock, {bool force = false}) async {
     final previous = lock.repositories[entry.name];
+    await _gitIgnore.markExternal();
     final commitSha = await resolveCommit(entry);
     final drift = previous == null ? const <String>[] : await _downloader.findDrift(entry, previous);
 
@@ -108,6 +111,8 @@ final class SyncService {
 
   /// Runs only the Resolver for [entry], from what is already mirrored.
   Future<LockFile> activate(RepositoryEntry entry, LockFile lock, {bool force = false}) async {
+    await _gitIgnore.markExternal();
+    await _gitIgnore.excludeLockFile();
     final result = await _resolver.resolve(entry, lock, force: force);
 
     if (!entry.activate) {
@@ -154,5 +159,6 @@ final class SyncService {
 
     await deletePath(mirrorDir);
     await removeEmptyDirectories(p.dirname(mirrorDir), includeSelf: true);
+    await _gitIgnore.removeMarkerIfAlone(_home.externalDir);
   }
 }

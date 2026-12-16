@@ -116,7 +116,20 @@ All inside the Claude home:
 | `external/<owner>/<repo>/…` | Downloader (`add`, `update`); deleted by `remove` |
 | `external/.staging/<name>/` | Downloader, temporary |
 | `rules/external/<name>/…` | Resolver |
+| `external/.gitignore`, `rules/external/.gitignore`, `skills/<folder>/.gitignore` | Git marker (see [Git](#git)); deleted with their folder |
+| `.git/info/exclude` | Git marker, one line for the lock file |
 | `skills/<folder>/` | Resolver, only for folders it owns |
+
+## Git
+
+If the Claude home is a git repository (you track your own config in it), claude-sync keeps what it copies out of your history without touching any file you track:
+
+- It writes a `.gitignore` holding `*` inside each folder it owns: `external/`, `rules/external/` and every activated skill folder. Git ignores that file together with its siblings, so the folder vanishes from `git status`. The marker is deleted with its folder by `update` and `remove`.
+- It appends `/claude-sync.lock.json` once to `.git/info/exclude`, because the lock sits at the root and cannot hide itself. That file is never committed. In a worktree home (`.git` is a file) it uses the shared git directory.
+- `claude-sync.yaml` stays visible on purpose: commit it, and another machine runs `claude-sync update` to get the same content.
+- Folders copied by an older version get their marker on the next `update` or `resolve` (offline).
+- Nothing is written when the home is not a git repository. To turn it off, add `gitIgnore: false` at the top level of the manifest. A value that is not `true` or `false` prints a warning and counts as `true`.
+- A skill that ships a `.gitignore` at the top of its folder has it replaced by the marker; nested ones are kept.
 
 ## Notes
 

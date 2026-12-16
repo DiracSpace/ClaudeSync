@@ -6,6 +6,7 @@ import '../claude_home.dart';
 import '../downloader/git_blob_sha.dart';
 import '../errors.dart';
 import '../file_system.dart';
+import '../git_ignore.dart';
 import '../lock/lock_store.dart';
 import '../manifest/repository_entry.dart';
 
@@ -32,9 +33,10 @@ final class ResolveResult {
 /// It only ever deletes paths the lock records as owned by the repository,
 /// and never touches the skill folders Claude Code manages itself.
 final class Resolver {
-  const Resolver(this._home);
+  const Resolver(this._home, this._gitIgnore);
 
   final ClaudeHome _home;
+  final GitIgnore _gitIgnore;
 
   Future<ResolveResult> resolve(RepositoryEntry entry, LockFile lock, {bool force = false}) async {
     final repositoryLock = lock.repositories[entry.name];
@@ -54,6 +56,7 @@ final class Resolver {
 
     final mirrorDir = _home.mirrorDir(entry);
     final activated = [...await _activateRules(entry, mirrorDir)];
+    await _gitIgnore.markDirectory(p.join(_home.rulesDir, 'external'));
     final conflicts = <String>[];
     var updatedLock = lock;
 
@@ -98,6 +101,7 @@ final class Resolver {
 
       await deletePath(target);
       await copyDirectory(source.path, target);
+      await _gitIgnore.markDirectory(target);
       activated.add(activatedPath);
     }
 
@@ -139,6 +143,14 @@ final class Resolver {
             };
 
       for (final MapEntry(key: targetPath, value: sourcePath) in sources.entries) {
+        // The git-ignore marker replaces a .gitignore at the top of a skill folder; nested ones are untouched.
+        if (_gitIgnore.enabled &&
+            p.posix.split(sourcePath).length == 3 &&
+            p.posix.split(sourcePath).first == 'skills' &&
+            p.posix.basename(sourcePath) == GitIgnore.markerName) {
+          continue;
+        }
+
         final actual = await gitBlobShaOfFile(_home.resolve(targetPath));
         if (actual == null) {
           drift.add('missing   $targetPath');
@@ -184,6 +196,7 @@ final class Resolver {
 
   Future<void> _pruneRulesDir(String name) async {
     await removeEmptyDirectories(_home.activatedRulesDir(name), includeSelf: true);
+    await _gitIgnore.removeMarkerIfAlone(p.join(_home.rulesDir, 'external'));
     await removeEmptyDirectories(p.join(_home.rulesDir, 'external'), includeSelf: true);
   }
 }
